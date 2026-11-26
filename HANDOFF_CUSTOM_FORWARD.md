@@ -5,6 +5,13 @@
 
 ## 当前状态
 
+### B08时域接口与旁路完成
+
+B08原生TemporalBypassRD已完成时域描述与reset接口、E949当前RGB复制/alpha零旁路。最终54项旧回归、B06的7+17附件、B07双参照、A23/95附件、45附件隔离和旁路生命周期通过。索引docs/b08/completion-evidence.json。D32导出仅保存有效深度，S8独立读回；未定义尾部差异和首次测试失败保留，未增加像素容差。TAA算法、自更新历史、多帧等价暂缓；B09完整角色/环境合成仍未完成。scene_demo只是提前预览。
+
+接口约定见项目docs/RESTORATION_B08.md；辅助/历史RID仅保存借用描述，不校验或绑定，history_valid恒false、history_output为空，当前RGBA16F输出不是自动历史。引擎通用D32/S8读回不改，项目导出独立检查实际深度与模板。
+
+
 ### 2026-11-26 B07 最终颜色完成
 
 新增FinalColorRD，借用HDR/Bloom/线性RGBA16F strip LUT，原生全屏三角形实现锐化/曝光/Bloom/暗角/LogC-LUT/sRGB/抖动，拥有graded/display两个RGBA8附件，显示Y翻转且alpha零。输入alpha沿E949恒等契约置零。EnvironmentTextureAssetRD新增DXGI10精确上传；项目tools/embed_b07_shaders.py校验内嵌语义shader。
