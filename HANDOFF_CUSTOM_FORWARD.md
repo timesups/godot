@@ -5,6 +5,11 @@
 
 ## 当前状态
 
+### 2026-11-26 B06 空间远景深
+
+新增SpatialDofRD，借用HDR/深度并拥有7个空间附件，无历史资源；支持尺寸重配、输入先释放、重复release和重建。固定帧近场关闭，不声明通用近场算法。内嵌shader由项目tools/embed_b06_shaders.py校验。项目标准--dof入口消费自产输入，7原生附件零差、25隔离附件一致、控制与生命周期通过。v2构建成功后最终54项旧回归及A23/前版95附件通过，二进制指纹与完整记录见项目docs/b06/dof-completion-evidence.json。Bloom未实现，B06整体未结项。
+
+
 ### 2026-11-26 B03 贴花/乘法覆盖接口
 
 新增 `CapsuleOcclusionRD`：借用全尺寸深度/法线和静态 LUT，原生生成半尺寸 min-gather 深度与胶囊 log-SH 系数，拥有屏幕附件和尺寸/释放生命周期。新增 `MultiplicativeOverlayRD`：借用 HDR/运动/深度 framebuffer 与材质贴图、阴影/系数输入，原生执行四种固定帧覆盖实例的乘法混合及模板谓词，保持深度/模板/运动。参数布局见对应内嵌语义 GLSL；不读取项目文件、事件号或捕获资源 ID。`EnvironmentTextureAssetRD` 新增 DX10 BC7 线性/sRGB 完整 mip 上传。
