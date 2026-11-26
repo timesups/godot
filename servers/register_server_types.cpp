@@ -64,6 +64,7 @@
 #include "servers/movie_writer/movie_writer_pngwav.h"
 #include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_geometry_pass_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/environment_deferred_pass_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_data_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h"
@@ -268,6 +269,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(UniformSetCacheRD);
 	GDREGISTER_CLASS(EnvironmentGeometryPassRD);
 	GDREGISTER_CLASS(EnvironmentGeometryBufferRD);
+	GDREGISTER_CLASS(EnvironmentDeferredPassRD);
 
 	GDREGISTER_CLASS(CameraFeed);
 
