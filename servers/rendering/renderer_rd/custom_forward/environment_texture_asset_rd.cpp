@@ -25,18 +25,21 @@ bool EnvironmentTextureAssetRD::load_dds(RD *p_device, const PackedByteArray &p_
 	uint32_t largest = MAX(format.width, MAX(format.height, format.depth));
 	ERR_FAIL_COND_V((uint32_t(1) << (mips - 1)) > largest, false);
 	uint32_t bytes_per_pixel = 4;
+	uint32_t block_size = 1;
 	switch (word(128)) {
 		case 26: format.format = RD::DATA_FORMAT_B10G11R11_UFLOAT_PACK32; break;
 		case 28: format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM; break;
 		case 29: format.format = RD::DATA_FORMAT_R8G8B8A8_SRGB; break;
 		case 56: format.format = RD::DATA_FORMAT_R16_UNORM; bytes_per_pixel = 2; break;
+		case 98: format.format = RD::DATA_FORMAT_BC7_UNORM_BLOCK; bytes_per_pixel = 16; block_size = 4; break;
+		case 99: format.format = RD::DATA_FORMAT_BC7_SRGB_BLOCK; bytes_per_pixel = 16; block_size = 4; break;
 		default: ERR_FAIL_V_MSG(false, "Unsupported static environment DDS format");
 	}
 	format.texture_type = dimension == 4 ? RD::TEXTURE_TYPE_3D : layers > 1 ? RD::TEXTURE_TYPE_2D_ARRAY : RD::TEXTURE_TYPE_2D;
 	format.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
 	uint64_t layer_size = 0;
 	for (uint32_t mip = 0; mip < mips; mip++) {
-		layer_size += uint64_t(MAX(1u, format.width >> mip)) * MAX(1u, format.height >> mip) * MAX(1u, format.depth >> mip) * bytes_per_pixel;
+		layer_size += uint64_t((MAX(1u, format.width >> mip) + block_size - 1) / block_size) * ((MAX(1u, format.height >> mip) + block_size - 1) / block_size) * MAX(1u, format.depth >> mip) * bytes_per_pixel;
 	}
 	ERR_FAIL_COND_V(layer_size * layers != uint64_t(p_bytes.size() - 148), false);
 	Vector<Vector<uint8_t>> data;

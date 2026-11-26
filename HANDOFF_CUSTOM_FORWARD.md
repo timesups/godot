@@ -5,6 +5,14 @@
 
 ## 当前状态
 
+### 2026-11-26 B03 贴花/乘法覆盖接口
+
+新增 `CapsuleOcclusionRD`：借用全尺寸深度/法线和静态 LUT，原生生成半尺寸 min-gather 深度与胶囊 log-SH 系数，拥有屏幕附件和尺寸/释放生命周期。新增 `MultiplicativeOverlayRD`：借用 HDR/运动/深度 framebuffer 与材质贴图、阴影/系数输入，原生执行四种固定帧覆盖实例的乘法混合及模板谓词，保持深度/模板/运动。参数布局见对应内嵌语义 GLSL；不读取项目文件、事件号或捕获资源 ID。`EnvironmentTextureAssetRD` 新增 DX10 BC7 线性/sRGB 完整 mip 上传。
+
+项目标准 GLB/DDS/JSON 与运行适配器在独立 Endfield 仓库。原生四事件逐附件零差、自产阴影/胶囊消费零差、胶囊 resize/recreate、无 config/tests 的隔离运行已验证。引擎 shader 生成/一致性检查为项目 `tools/embed_b03_shaders.py --engine-source <本仓库>`，正常运行只需要二进制。最终验收、源码/实际EXE指纹和已保留的失败记录见项目 `docs/b03/completion-evidence.json`。
+
+范围是本帧固定姿态与参考投影：恒等雾、全局阴影 bypass 按原帧审计，不代表通用天气/全局R。B04透明、空间后处理及B09正式完整场景连接继续推进；历史 Forward+ 与193/249门槛不变。
+
 - 项目从引擎 `54b0358b8e` 迁出，材质、角色、抓帧导出/回放、完整集成回归和
   捕获文档由 Endfield 管理。引擎不再保存这些项目文件的第二份。
 - 引擎 C++、内部 GLSL、shader 内建接口及构建规则没有修改。
