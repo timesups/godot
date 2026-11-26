@@ -72,6 +72,7 @@
 #include "servers/rendering/renderer_rd/custom_forward/shadow_receiver_buffer_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/character_receiver_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/outline_receiver_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/environment_receiver_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_deferred_pass_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_data_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
@@ -284,6 +285,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(ShadowReceiverBufferRD);
 	GDREGISTER_CLASS(CharacterReceiverRD);
 	GDREGISTER_CLASS(OutlineReceiverRD);
+	GDREGISTER_CLASS(EnvironmentReceiverRD);
 	GDREGISTER_CLASS(EnvironmentGeometryBufferRD);
 	GDREGISTER_CLASS(EnvironmentDeferredPassRD);
 
