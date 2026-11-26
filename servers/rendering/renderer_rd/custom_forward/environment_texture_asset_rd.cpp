@@ -27,6 +27,7 @@ bool EnvironmentTextureAssetRD::load_dds(RD *p_device, const PackedByteArray &p_
 	uint32_t bytes_per_pixel = 4;
 	uint32_t block_size = 1;
 	switch (word(128)) {
+		case 10: format.format = RD::DATA_FORMAT_R16G16B16A16_SFLOAT; bytes_per_pixel = 8; break;
 		case 26: format.format = RD::DATA_FORMAT_B10G11R11_UFLOAT_PACK32; break;
 		case 28: format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM; break;
 		case 29: format.format = RD::DATA_FORMAT_R8G8B8A8_SRGB; break;

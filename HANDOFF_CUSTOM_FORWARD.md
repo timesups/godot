@@ -5,6 +5,13 @@
 
 ## 当前状态
 
+### 2026-11-26 B07 最终颜色完成
+
+新增FinalColorRD，借用HDR/Bloom/线性RGBA16F strip LUT，原生全屏三角形实现锐化/曝光/Bloom/暗角/LogC-LUT/sRGB/抖动，拥有graded/display两个RGBA8附件，显示Y翻转且alpha零。输入alpha沿E949恒等契约置零。EnvironmentTextureAssetRD新增DXGI10精确上传；项目tools/embed_b07_shaders.py校验内嵌语义shader。
+
+标准--final-color入口接自产输入，44隔离附件一致，控制/尺寸/释放重建和DDS截断负控通过。两个输出对原生GLSL往返参照逐位一致；原始SPIR-V与同源GLSL重编译存在相同9个单码值差异，具体像素和双门槛见项目docs/b07/completion-evidence.json。最终v2构建、54项旧回归、B06的7+17附件和A23/前版95附件通过，独立复核无已确认阻塞项。B08接口、B09完整场景未完成，不修改旧回归和193/249门槛。
+
+
 ### 2026-11-26 B06 空间景深/Bloom完成
 
 新增SpatialDofRD与SpatialBloomRD，分别拥有7和17个空间附件，借用HDR/深度输入，无历史资源。固定帧近场关闭，仅旁路已证明的零贡献。Bloom拥有9级down、8级up，half采样缓存/奇数尺寸/0.77混合与原生逐位一致；曝光关闭和scatter扰动/恢复、尺寸变化/释放重建通过。项目tools/embed_b06_shaders.py可核对内嵌shader；运行只需兼容引擎二进制与项目资产。

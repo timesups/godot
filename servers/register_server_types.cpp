@@ -76,6 +76,7 @@
 #include "servers/rendering/renderer_rd/custom_forward/capsule_occlusion_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/spatial_dof_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/spatial_bloom_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/final_color_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/multiplicative_overlay_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/translucent_surface_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/receiver_plane_rd.h"
@@ -295,6 +296,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(CapsuleOcclusionRD);
 	GDREGISTER_CLASS(SpatialDofRD);
 	GDREGISTER_CLASS(SpatialBloomRD);
+	GDREGISTER_CLASS(FinalColorRD);
 	GDREGISTER_CLASS(MultiplicativeOverlayRD);
 	GDREGISTER_CLASS(TranslucentSurfaceRD);
 	GDREGISTER_CLASS(ReceiverPlaneRD);
