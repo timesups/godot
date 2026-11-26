@@ -117,6 +117,9 @@ bool EnvironmentGeometryPassRD::draw(RID p_framebuffer, const PackedByteArray &p
 void EnvironmentGeometryBufferRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "device", "size"), &EnvironmentGeometryBufferRD::configure);
 	ClassDB::bind_method(D_METHOD("begin_frame"), &EnvironmentGeometryBufferRD::begin_frame);
+	ClassDB::bind_method(D_METHOD("prepare_lighting"), &EnvironmentGeometryBufferRD::prepare_lighting);
+	ClassDB::bind_method(D_METHOD("get_lighting_framebuffer"), &EnvironmentGeometryBufferRD::get_lighting_framebuffer);
+	ClassDB::bind_method(D_METHOD("get_background_framebuffer"), &EnvironmentGeometryBufferRD::get_background_framebuffer);
 	ClassDB::bind_method(D_METHOD("get_framebuffer"), &EnvironmentGeometryBufferRD::get_framebuffer);
 	ClassDB::bind_method(D_METHOD("get_texture", "index"), &EnvironmentGeometryBufferRD::get_texture);
 	ClassDB::bind_method(D_METHOD("release"), &EnvironmentGeometryBufferRD::release);
@@ -139,7 +142,49 @@ bool EnvironmentGeometryBufferRD::configure(RD *p_device, Vector2i p_size) {
 	}
 	framebuffer = device->framebuffer_create(textures);
 	if (framebuffer.is_null()) { release(); return false; }
+	// 6: generated R32 depth sample, 7: explicit neutral screen visibility,
+	// 8: neutral log-SH capsule coefficients for a disconnected B03 producer.
+	for (int i = 6; i < 9; i++) {
+		RD::TextureFormat f; f.width = i == 8 ? 1 : size.x; f.height = i == 8 ? 1 : size.y;
+		f.format = i == 6 ? RD::DATA_FORMAT_R32_SFLOAT : i == 7 ? RD::DATA_FORMAT_R8G8_UNORM : RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
+		f.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT | (i == 6 ? RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT : 0);
+		Vector<Vector<uint8_t>> data;
+		if (i != 6) { Vector<uint8_t> bytes; bytes.resize(i == 7 ? int64_t(size.x) * size.y * 2 : 8); memset(bytes.ptrw(), i == 7 ? 255 : 0, bytes.size()); data.push_back(bytes); }
+		RID tex = device->texture_create(f, RD::TextureView(), data);
+		if (tex.is_null()) { release(); return false; } textures.push_back(tex);
+	}
+	auto own = [&](RID rid) { if (rid.is_valid()) { auxiliary.push_back(rid); } return rid; };
+	Vector<RID> attachments; attachments.push_back(textures[0]); attachments.push_back(textures[5]);
+	lighting_framebuffer = own(device->framebuffer_create(attachments));
+	attachments.clear(); attachments.push_back(textures[0]); attachments.push_back(textures[1]); attachments.push_back(textures[5]);
+	background_framebuffer = own(device->framebuffer_create(attachments));
+	attachments.clear(); attachments.push_back(textures[6]); depth_framebuffer = own(device->framebuffer_create(attachments));
+	if (lighting_framebuffer.is_null() || background_framebuffer.is_null() || depth_framebuffer.is_null()) { release(); return false; }
+	Vector<RD::ShaderStageSPIRVData> stages;
+	const char *sources[] = {
+		"#version 450\nvoid main(){vec2 p=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);gl_Position=vec4(p*2.0-1.0,0,1);}",
+		"#version 450\nlayout(set=0,binding=0)uniform sampler2D depth_source;layout(location=0)out float depth;void main(){depth=texelFetch(depth_source,ivec2(gl_FragCoord.xy),0).r;}"
+	};
+	for (int i = 0; i < 2; i++) {
+		RD::ShaderStageSPIRVData stage; stage.shader_stage = i == 0 ? RD::SHADER_STAGE_VERTEX : RD::SHADER_STAGE_FRAGMENT; String error;
+		stage.spirv = device->shader_compile_spirv_from_source(stage.shader_stage, sources[i], RD::SHADER_LANGUAGE_GLSL, &error);
+		if (!error.is_empty() || stage.spirv.is_empty()) { release(); ERR_FAIL_V_MSG(false, error); } stages.push_back(stage);
+	}
+	RID program = own(device->shader_create_from_spirv(stages, "Environment depth sampling copy"));
+	RD::SamplerState sampling; RID sampler = own(device->sampler_create(sampling));
+	Vector<RD::Uniform> uniforms; RD::Uniform u; u.binding = 0; u.uniform_type = RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; u.append_id(sampler); u.append_id(textures[5]); uniforms.push_back(u);
+	depth_set = own(device->uniform_set_create(uniforms, program, 0));
+	RD::PipelineRasterizationState raster; raster.cull_mode = RD::POLYGON_CULL_DISABLED;
+	depth_pipeline = own(device->render_pipeline_create(program, device->framebuffer_get_format(depth_framebuffer), -1, RD::RENDER_PRIMITIVE_TRIANGLES, raster, RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), RD::PipelineColorBlendState::create_disabled(1)));
+	if (depth_set.is_null() || depth_pipeline.is_null()) { release(); return false; }
 	return true;
+}
+
+void EnvironmentGeometryBufferRD::prepare_lighting() {
+	ERR_FAIL_COND(!device || ObjectDB::get_instance(device_id) != device || depth_pipeline.is_null());
+	auto list = device->draw_list_begin(depth_framebuffer);
+	device->draw_list_bind_render_pipeline(list, depth_pipeline); device->draw_list_bind_uniform_set(list, depth_set, 0);
+	device->draw_list_draw(list, false, 1, 3); device->draw_list_end();
 }
 
 void EnvironmentGeometryBufferRD::begin_frame() {
@@ -157,10 +202,12 @@ RID EnvironmentGeometryBufferRD::get_texture(int p_index) const {
 
 void EnvironmentGeometryBufferRD::release() {
 	if (device && ObjectDB::get_instance(device_id) == device) {
+		for (int i = auxiliary.size() - 1; i >= 0; i--) { device->free_rid(auxiliary[i]); }
 		if (framebuffer.is_valid()) { device->free_rid(framebuffer); }
 		for (int i = textures.size() - 1; i >= 0; i--) { device->free_rid(textures[i]); }
 	}
 	framebuffer = RID(); textures.clear(); device = nullptr; device_id = ObjectID(); size = Vector2i();
+	auxiliary.clear(); lighting_framebuffer = RID(); background_framebuffer = RID(); depth_framebuffer = RID(); depth_pipeline = RID(); depth_set = RID();
 }
 
 EnvironmentGeometryBufferRD::~EnvironmentGeometryBufferRD() { release(); }

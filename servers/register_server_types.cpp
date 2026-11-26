@@ -65,6 +65,7 @@
 #include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_geometry_pass_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_background_pass_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/environment_texture_asset_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_deferred_pass_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_data_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
@@ -270,6 +271,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(UniformSetCacheRD);
 	GDREGISTER_CLASS(EnvironmentGeometryPassRD);
 	GDREGISTER_CLASS(EnvironmentBackgroundPassRD);
+	GDREGISTER_CLASS(EnvironmentTextureAssetRD);
 	GDREGISTER_CLASS(EnvironmentGeometryBufferRD);
 	GDREGISTER_CLASS(EnvironmentDeferredPassRD);
 

@@ -33,14 +33,19 @@ class EnvironmentGeometryBufferRD : public RefCounted {
 	RenderingDevice *device = nullptr;
 	ObjectID device_id;
 	Vector<RID> textures;
+	Vector<RID> auxiliary;
 	RID framebuffer;
+	RID lighting_framebuffer, background_framebuffer, depth_framebuffer, depth_pipeline, depth_set;
 	Vector2i size;
 	static void _bind_methods();
 
 public:
 	bool configure(RenderingDevice *p_device, Vector2i p_size);
 	void begin_frame();
+	void prepare_lighting();
 	RID get_framebuffer() const { return framebuffer; }
+	RID get_lighting_framebuffer() const { return lighting_framebuffer; }
+	RID get_background_framebuffer() const { return background_framebuffer; }
 	RID get_texture(int p_index) const;
 	void release();
 	~EnvironmentGeometryBufferRD();
