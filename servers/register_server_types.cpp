@@ -75,6 +75,7 @@
 #include "servers/rendering/renderer_rd/custom_forward/environment_receiver_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/capsule_occlusion_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/multiplicative_overlay_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/translucent_surface_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/receiver_plane_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_deferred_pass_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_data_rd.h"
@@ -291,6 +292,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(EnvironmentReceiverRD);
 	GDREGISTER_CLASS(CapsuleOcclusionRD);
 	GDREGISTER_CLASS(MultiplicativeOverlayRD);
+	GDREGISTER_CLASS(TranslucentSurfaceRD);
 	GDREGISTER_CLASS(ReceiverPlaneRD);
 	GDREGISTER_CLASS(EnvironmentGeometryBufferRD);
 	GDREGISTER_CLASS(EnvironmentDeferredPassRD);
