@@ -112,4 +112,3 @@ bool EnvironmentReceiverRD::draw(RID p_framebuffer, const PackedByteArray &p_geo
 	device->draw_list_draw(list, true); device->draw_list_end();
 	return true;
 }
-

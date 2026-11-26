@@ -6,15 +6,29 @@ void ShadowReceiverBufferRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "device", "size", "local"), &ShadowReceiverBufferRD::configure);
 	ClassDB::bind_method(D_METHOD("get_texture", "index"), &ShadowReceiverBufferRD::get_texture);
 	ClassDB::bind_method(D_METHOD("get_framebuffer"), &ShadowReceiverBufferRD::get_framebuffer);
+	ClassDB::bind_method(D_METHOD("get_depth_framebuffer", "depth"), &ShadowReceiverBufferRD::get_depth_framebuffer);
 	ClassDB::bind_method(D_METHOD("release"), &ShadowReceiverBufferRD::release);
 }
 RID ShadowReceiverBufferRD::keep(RID p_rid) { if (p_rid.is_valid()) { owned.push_back(p_rid); } return p_rid; }
 void ShadowReceiverBufferRD::release() {
+	if (device && ObjectDB::get_instance(device_id) == device && device->framebuffer_is_valid(viewport_framebuffer)) { device->free_rid(viewport_framebuffer); }
+	viewport_framebuffer = RID(); viewport_depth = RID();
 	if (device && ObjectDB::get_instance(device_id) == device) { for (int i = owned.size() - 1; i >= 0; i--) { device->free_rid(owned[i]); } }
 	owned.clear(); textures.clear(); framebuffer = RID(); device = nullptr; device_id = ObjectID();
 }
 ShadowReceiverBufferRD::~ShadowReceiverBufferRD() { release(); }
 RID ShadowReceiverBufferRD::get_texture(int p_index) const { ERR_FAIL_INDEX_V(p_index, textures.size(), RID()); return textures[p_index]; }
+RID ShadowReceiverBufferRD::get_depth_framebuffer(RID p_depth) {
+	ERR_FAIL_COND_V(!device || ObjectDB::get_instance(device_id) != device || textures.size() != 4 || !device->texture_is_valid(p_depth), RID());
+	auto depth = device->texture_get_format(p_depth); auto normal = device->texture_get_format(textures[2]);
+	ERR_FAIL_COND_V(depth.width != normal.width || depth.height != normal.height || depth.format != RD::DATA_FORMAT_D32_SFLOAT_S8_UINT || depth.samples != normal.samples, RID());
+	if (viewport_depth != p_depth || !device->framebuffer_is_valid(viewport_framebuffer)) {
+		if (device->framebuffer_is_valid(viewport_framebuffer)) { device->free_rid(viewport_framebuffer); }
+		Vector<RID> attachments; attachments.push_back(textures[2]); attachments.push_back(p_depth);
+		viewport_framebuffer = device->framebuffer_create(attachments); viewport_depth = p_depth;
+	}
+	return viewport_framebuffer;
+}
 bool ShadowReceiverBufferRD::configure(RD *p_device, Vector2i p_size, bool p_local) {
 	ERR_FAIL_NULL_V(p_device, false);
 	ERR_FAIL_COND_V(p_size.x < 1 || p_size.y < 1 || p_size.x > 16384 || p_size.y > 16384, false);
