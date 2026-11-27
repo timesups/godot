@@ -2586,7 +2586,14 @@ void RenderCustomForward::_render_scene(RenderDataRD *p_render_data, const Color
 
 		RENDER_TIMESTAMP("Tonemap");
 
-		if (get_debug_draw_mode() != RSE::VIEWPORT_DEBUG_DRAW_DISABLED || !custom_post_process.process(rb)) {
+		if (p_render_data->custom_display_texture.is_valid() && RD::get_singleton()->texture_is_valid(p_render_data->custom_display_texture)) {
+			// The compositor supplies display-encoded RGBA8 at the actual view
+			// resolution. Do not apply a second exposure/LUT/tonemap operation.
+			RID target = rb->get_render_target();
+			RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
+			copy_effects->copy_to_fb_rect(p_render_data->custom_display_texture, texture_storage->render_target_get_rd_framebuffer(target), Rect2(Vector2(), rb->get_target_size()), false, false, false, false, RID(), false, !p_render_data->transparent_bg);
+			texture_storage->render_target_disable_clear_request(target);
+		} else if (get_debug_draw_mode() != RSE::VIEWPORT_DEBUG_DRAW_DISABLED || !custom_post_process.process(rb)) {
 			_render_buffers_post_process_and_tonemap(p_render_data);
 		}
 	}

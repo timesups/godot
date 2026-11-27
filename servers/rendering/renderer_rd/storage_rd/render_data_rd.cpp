@@ -40,7 +40,20 @@ void RenderDataRD::custom_forward_set_transparent_framebuffer(RID p_framebuffer)
 	transparent_framebuffer = p_framebuffer;
 }
 
+void RenderDataRD::custom_forward_set_display_texture(RID p_texture) {
+	ERR_FAIL_COND(render_buffers.is_null());
+	RD *rd = RD::get_singleton();
+	ERR_FAIL_COND(!rd->texture_is_valid(p_texture));
+	RD::TextureFormat format = rd->texture_get_format(p_texture);
+	ERR_FAIL_COND(format.texture_type != RD::TEXTURE_TYPE_2D || format.samples != RD::TEXTURE_SAMPLES_1);
+	ERR_FAIL_COND(format.format != RD::DATA_FORMAT_R8G8B8A8_UNORM);
+	ERR_FAIL_COND(!(format.usage_bits & RD::TEXTURE_USAGE_SAMPLING_BIT));
+	ERR_FAIL_COND(Vector2i(format.width, format.height) != render_buffers->get_internal_size());
+	custom_display_texture = p_texture;
+}
+
 void RenderDataRD::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("custom_forward_set_display_texture", "texture"), &RenderDataRD::custom_forward_set_display_texture);
 	ClassDB::bind_method(D_METHOD("custom_forward_set_transparent_framebuffer", "framebuffer"), &RenderDataRD::custom_forward_set_transparent_framebuffer);
 	ClassDB::bind_method(D_METHOD("custom_forward_after_transparent_priority", "priority", "callback"), &RenderDataRD::custom_forward_after_transparent_priority);
 }

@@ -1,5 +1,7 @@
 # 交接：Custom Forward 引擎
 
+2026-11-27 EI04实施中：新增 RenderDataRD.custom_forward_set_display_texture，将单视图RGBA8最终颜色直接提交到目标，避免二次色调映射并取消待清屏请求；DDS DXGI26编辑器加载已修复。真实编辑器显示编码、项目GPU显示与隔离88附件一致通过。编辑器完整链及每视图生产者参数尚未完成，不能宣称EI04结项；专项证据见Endfield的docs/editor/ei04-findings.md。
+
 更新：2026-11-16。引擎仓库 `E:/ZcxCode/godot`；角色项目已分离到独立仓库
 `E:/ZcxCode/Endfield`。项目工作请先读其 `HANDOFF_CUSTOM_FORWARD.md`、AGENTS.md 和 README.md。
 
