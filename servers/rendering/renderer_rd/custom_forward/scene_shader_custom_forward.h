@@ -43,6 +43,7 @@ private:
 	static Mutex singleton_mutex;
 
 public:
+	static SceneShaderCustomForward *get_singleton() { return singleton; }
 	enum ShaderGroup {
 		SHADER_GROUP_BASE, // Always compiled at the beginning.
 		SHADER_GROUP_ADVANCED,

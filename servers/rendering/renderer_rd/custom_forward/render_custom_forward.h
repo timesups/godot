@@ -223,6 +223,7 @@ private:
 	struct RenderElementInfo;
 
 	struct RenderListParameters {
+		const HashMap<RID, RID> *custom_material_sets = nullptr;
 		GeometryInstanceSurfaceDataCache **elements = nullptr;
 		RenderElementInfo *element_info = nullptr;
 		int element_count = 0;

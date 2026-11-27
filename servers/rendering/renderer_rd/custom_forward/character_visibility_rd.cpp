@@ -11,7 +11,10 @@ void CharacterVisibilityRD::_bind_methods() {
 RID CharacterVisibilityRD::keep(RID p_rid) { if (p_rid.is_valid()) { owned.push_back(p_rid); } return p_rid; }
 void CharacterVisibilityRD::release() {
 	if (device && ObjectDB::get_instance(device_id) == device) {
-		for (int i = owned.size() - 1; i >= 0; i--) { device->free_rid(owned[i]); }
+		for (int i = owned.size() - 1; i >= 0; i--) {
+			if (owned[i] == bindings && !device->uniform_set_is_valid(bindings)) { continue; }
+			device->free_rid(owned[i]);
+		}
 	}
 	owned.clear(); pipeline = RID(); bindings = RID(); device = nullptr; device_id = ObjectID(); size = Vector2i();
 }

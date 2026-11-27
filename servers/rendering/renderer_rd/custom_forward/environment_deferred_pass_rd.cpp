@@ -8,6 +8,18 @@ void EnvironmentDeferredPassRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("initialize", "device", "parameters"), &EnvironmentDeferredPassRD::initialize);
 	ClassDB::bind_method(D_METHOD("draw", "framebuffer", "textures", "control"), &EnvironmentDeferredPassRD::draw, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("release"), &EnvironmentDeferredPassRD::release);
+	ClassDB::bind_method(D_METHOD("update_view", "environment", "light"), &EnvironmentDeferredPassRD::update_view);
+}
+bool EnvironmentDeferredPassRD::update_view(const PackedByteArray &p_environment, const PackedByteArray &p_light) {
+	ERR_FAIL_COND_V(!device || ObjectDB::get_instance(device_id) != device || buffers.size() != 5, false);
+	ERR_FAIL_COND_V(p_environment.size() != 384 || p_light.size() != 80, false);
+	const float width = decode_float(p_environment.ptr() + 208), height = decode_float(p_environment.ptr() + 212);
+	ERR_FAIL_COND_V(!Math::is_finite(width) || !Math::is_finite(height) || width < 1 || height < 1 || width > 65536 || height > 65536, false);
+	ERR_FAIL_COND_V(decode_float(p_environment.ptr() + 364) <= 0, false);
+	viewport_size = Vector2i(width, height);
+	device->buffer_update(buffers[0], 0, 80, p_light.ptr());
+	device->buffer_update(buffers[2], 0, 384, p_environment.ptr());
+	return true;
 }
 RID EnvironmentDeferredPassRD::keep(RID p_rid) { if (p_rid.is_valid()) { owned.push_back(p_rid); } return p_rid; }
 void EnvironmentDeferredPassRD::release() {

@@ -33,6 +33,67 @@
 #include "core/object/class_db.h"
 
 #include "servers/rendering/rendering_device.h"
+#include "servers/rendering/renderer_rd/custom_forward/scene_shader_custom_forward.h"
+#include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
+#include "core/io/marshalls.h"
+
+RenderDataRD::~RenderDataRD() {
+	if (RD::get_singleton()) { for (RID buffer : custom_parameter_buffers) { RD::get_singleton()->free_rid(buffer); } }
+}
+
+void RenderDataRD::custom_forward_set_material_textures(RID p_material, const Dictionary &p_textures, const Dictionary &p_parameters) {
+	ERR_FAIL_COND(!collecting_transparent_callbacks);
+	using Material = RendererSceneRenderImplementation::SceneShaderCustomForward::MaterialData;
+	auto *material = static_cast<Material *>(RendererRD::MaterialStorage::get_singleton()->material_get_data(p_material, RendererRD::MaterialStorage::SHADER_TYPE_3D));
+	ERR_FAIL_NULL(material);
+	auto *shader = material->shader_data;
+	ERR_FAIL_COND(!shader || shader->version.is_null());
+	ERR_FAIL_COND(!p_parameters.is_empty() && !shader->ubo_size);
+	LocalVector<RD::Uniform> uniforms;
+	if (shader->ubo_size) {
+		RID buffer = material->get_parameter_buffer(true);
+		if (!p_parameters.is_empty()) {
+			Vector<uint8_t> bytes = material->get_parameter_data(true);
+			Array keys = p_parameters.keys();
+			for (int index = 0; index < keys.size(); index++) {
+				Variant key = keys[index];
+				const auto *uniform = shader->uniforms.getptr(StringName(key));
+				ERR_FAIL_COND(!uniform || uniform->type != ShaderLanguage::TYPE_BOOL || uniform->order < 0);
+				ERR_FAIL_INDEX(uniform->order, shader->ubo_offsets.size());
+				ERR_FAIL_COND(p_parameters[key].get_type() != Variant::BOOL);
+				uint32_t offset = shader->ubo_offsets[uniform->order];
+				ERR_FAIL_COND(offset + 4 > uint32_t(bytes.size()));
+				encode_uint32(bool(p_parameters[key]) ? 1 : 0, bytes.ptrw() + offset);
+			}
+			buffer = RD::get_singleton()->uniform_buffer_create(bytes.size(), bytes);
+			custom_parameter_buffers.push_back(buffer);
+		}
+		uniforms.push_back(RD::Uniform(RD::UNIFORM_TYPE_UNIFORM_BUFFER, 0, Vector<RID>({ buffer })));
+	}
+	int matched = 0;
+	for (int i = 0, k = 0; i < shader->texture_uniforms.size(); i++) {
+		const auto &entry = shader->texture_uniforms[i];
+		int count = MAX(1, entry.array_size);
+		RD::Uniform uniform;
+		uniform.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		uniform.binding = 1 + k;
+		bool replace = p_textures.has(entry.name);
+		ERR_FAIL_COND(replace && count != 1);
+		if (replace) { matched++; }
+		for (int j = 0; j < count; j++, k++) {
+			ERR_FAIL_INDEX(k, material->get_texture_cache().size());
+			RID texture = replace ? RID(p_textures[entry.name]) : material->get_texture_cache()[k];
+			ERR_FAIL_COND(!RD::get_singleton()->texture_is_valid(texture));
+			uniform.append_id(texture);
+		}
+		uniforms.push_back(uniform);
+	}
+	ERR_FAIL_COND(matched != p_textures.size());
+	RID shader_rid = RendererSceneRenderImplementation::SceneShaderCustomForward::get_singleton()->shader.version_get_shader(shader->version, 0);
+	RID set = UniformSetCacheRD::get_singleton()->get_cache_vec(shader_rid, 3, uniforms);
+	ERR_FAIL_COND(!RD::get_singleton()->uniform_set_is_valid(set));
+	custom_material_sets[p_material] = set;
+}
 
 void RenderDataRD::custom_forward_set_transparent_framebuffer(RID p_framebuffer) {
 	ERR_FAIL_COND(!collecting_transparent_callbacks);
@@ -53,6 +114,7 @@ void RenderDataRD::custom_forward_set_display_texture(RID p_texture) {
 }
 
 void RenderDataRD::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("custom_forward_set_material_textures", "material", "textures", "parameters"), &RenderDataRD::custom_forward_set_material_textures, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("custom_forward_set_display_texture", "texture"), &RenderDataRD::custom_forward_set_display_texture);
 	ClassDB::bind_method(D_METHOD("custom_forward_set_transparent_framebuffer", "framebuffer"), &RenderDataRD::custom_forward_set_transparent_framebuffer);
 	ClassDB::bind_method(D_METHOD("custom_forward_after_transparent_priority", "priority", "callback"), &RenderDataRD::custom_forward_after_transparent_priority);

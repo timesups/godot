@@ -13,7 +13,7 @@ void main() {
     ivec2 size=imageSize(coc);
     if(any(greaterThanEqual(pixel,size))) return;
     float depth=textureLod(scene_depth,(vec2(pixel)+0.5)/vec2(size),0.0).r;
-    float distance=1.0/(params.depth_reconstruction.z*depth+params.depth_reconstruction.w);
+    float distance=params.depth_reconstruction.x<0.0 ? params.depth_reconstruction.z*depth+params.depth_reconstruction.w : 1.0/(params.depth_reconstruction.z*depth+params.depth_reconstruction.w);
     float near_coc=(params.near_focus.x==params.near_focus.y || params.near_focus.z==0.0)
         ? 0.0 : clamp((distance-params.near_focus.y)/(params.near_focus.x-params.near_focus.y),0.0,1.0);
     float far_coc=(params.far_focus.x==params.far_focus.y || params.far_focus.z==0.0)

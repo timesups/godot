@@ -1,6 +1,8 @@
 # 交接：Custom Forward 引擎
 
-2026-11-27 EI04实施中：新增 RenderDataRD.custom_forward_set_display_texture，将单视图RGBA8最终颜色直接提交到目标，避免二次色调映射并取消待清屏请求；DDS DXGI26编辑器加载已修复。真实编辑器显示编码、项目GPU显示与隔离88附件一致通过。编辑器完整链及每视图生产者参数尚未完成，不能宣称EI04结项；专项证据见Endfield的docs/editor/ei04-findings.md。
+2026-11-27 EI04已完成：完整原生渲染链已在真实编辑器3D双视口连续运行，逐视图参数/材质绑定、自由相机、灯光/角色/材质编辑与恢复、641×359 resize、视口销毁回收和保存重开通过。实际编辑器参考88附件零差、原严格验收/独立传播复算、运行时一致、生产隔离、EI03专项及54旧回归通过。打开 examples/editor_frame.tscn；说明 docs/editor/EI04_USAGE.md，证据 docs/editor/ei04-completion.json。EI05真实第二角色与多角色/更广生命周期尚未完成。
+
+本次原生接口：RenderDataRD.custom_forward_set_material_textures 只在透明前收集阶段替换该视图的材质纹理/布尔参数，覆盖集及参数缓冲随RenderData销毁；普通Forward+路径不变。EnvironmentDeferredPassRD.update_view更新视图/灯光常量；DOF支持正交深度重建；失效借用图像释放防护保留。实际EXE SHA256 `0ab4d3893392f510664bebc50c0b0ea0020ec864034493cb2aa44fdcf4e44950`，完整指纹/命令/结果在 `D:/ZCXCode/Endfield/docs/editor/ei04-completion.json`。
 
 更新：2026-11-16。引擎仓库 `E:/ZcxCode/godot`；角色项目已分离到独立仓库
 `E:/ZcxCode/Endfield`。项目工作请先读其 `HANDOFF_CUSTOM_FORWARD.md`、AGENTS.md 和 README.md。

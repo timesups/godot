@@ -18,6 +18,7 @@ class EnvironmentDeferredPassRD : public RefCounted {
 public:
 	bool initialize(RenderingDevice *p_device, const TypedArray<PackedByteArray> &p_parameters);
 	bool draw(RID p_framebuffer, const TypedArray<RID> &p_textures, int p_control = 0);
+	bool update_view(const PackedByteArray &p_environment, const PackedByteArray &p_light);
 	void release();
 	~EnvironmentDeferredPassRD();
 };
