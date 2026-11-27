@@ -17,6 +17,7 @@ class EnvironmentBackgroundPassRD : public RefCounted {
 	RenderingDevice::VertexFormatID vertex_format = -1;
 	RenderingDevice::FramebufferFormatID framebuffer_format = -1;
 	bool plane = false;
+	bool depth_only = false;
 	RID keep(RID p_rid);
 	static void _bind_methods();
 

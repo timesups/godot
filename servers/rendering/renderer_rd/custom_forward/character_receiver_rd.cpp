@@ -1,5 +1,6 @@
 #include "character_receiver_rd.h"
 #include "character_receiver_shaders.h"
+#include "servers/rendering/renderer_rd/storage_rd/material_storage.h"
 #include "core/object/class_db.h"
 #include "core/io/marshalls.h"
 
@@ -9,6 +10,17 @@ void CharacterReceiverRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_surface", "vertices", "indices", "mask", "normal", "flags"), &CharacterReceiverRD::add_surface);
 	ClassDB::bind_method(D_METHOD("draw", "framebuffer", "models", "visible"), &CharacterReceiverRD::draw);
 	ClassDB::bind_method(D_METHOD("release"), &CharacterReceiverRD::release);
+	ClassDB::bind_method(D_METHOD("set_draw_view", "view", "reference_view"), &CharacterReceiverRD::set_draw_view);
+}
+void CharacterReceiverRD::set_draw_view(RenderSceneData *p_view, bool p_reference_view) {
+	ERR_FAIL_COND(!device || draw_view.is_null());
+	PackedByteArray bytes; bytes.resize(144); memset(bytes.ptrw(), 0, bytes.size());
+	if (p_view) {
+		RendererRD::MaterialStorage::store_camera(p_view->get_cam_projection(), reinterpret_cast<float *>(bytes.ptrw()));
+		RendererRD::MaterialStorage::store_transform(p_view->get_cam_transform().affine_inverse(), reinterpret_cast<float *>(bytes.ptrw() + 64));
+		encode_uint32(p_reference_view ? 2 : 1, bytes.ptrw() + 128);
+	}
+	device->buffer_update(draw_view, 0, bytes.size(), bytes.ptr());
 }
 RID CharacterReceiverRD::keep(RID p_rid) { if (p_rid.is_valid()) { owned.push_back(p_rid); } return p_rid; }
 void CharacterReceiverRD::release() {
@@ -39,6 +51,8 @@ bool CharacterReceiverRD::configure(RD *p_device, RID p_scene, const PackedByteA
 	}
 	shader = keep(device->shader_create_from_spirv(stages, "Character receivers"));
 	raster = keep(device->storage_buffer_create(128, p_raster));
+	PackedByteArray empty_view; empty_view.resize(144); memset(empty_view.ptrw(), 0, empty_view.size());
+	draw_view = keep(device->storage_buffer_create(144, empty_view));
 	RD::SamplerState s; s.min_filter = RD::SAMPLER_FILTER_LINEAR; s.mag_filter = RD::SAMPLER_FILTER_LINEAR; s.use_anisotropy = true; s.anisotropy_max = 8; s.max_lod = 1000; s.repeat_u = RD::SAMPLER_REPEAT_MODE_REPEAT; s.repeat_v = RD::SAMPLER_REPEAT_MODE_REPEAT;
 	sampler = keep(device->sampler_create(s));
 	Vector<RD::VertexAttribute> attrs;
@@ -62,10 +76,10 @@ int CharacterReceiverRD::add_surface(const PackedByteArray &p_vertices, const Pa
 	RID ib = keep(device->index_buffer_create(p_indices.size() / 2, RD::INDEX_BUFFER_FORMAT_UINT16, p_indices)); s.indices = keep(device->index_array_create(ib, 0, p_indices.size() / 2));
 	s.model = keep(device->storage_buffer_create(64));
 	Vector<RD::Uniform> uniforms;
-	for (int i : {1, 2, 4, 5, 6}) {
+	for (int i : {1, 2, 4, 5, 6, 7}) {
         RD::Uniform u; u.binding = i;
         if (i == 4 || i == 5) { u.uniform_type = RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; u.append_id(sampler); u.append_id(i == 4 ? p_mask : p_normal); }
-        else { u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER; u.append_id(i == 1 ? s.model : i == 2 ? scene : raster); }
+        else { u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER; u.append_id(i == 1 ? s.model : i == 2 ? scene : i == 7 ? draw_view : raster); }
         uniforms.push_back(u);
     }
 	s.bindings = keep(device->uniform_set_create(uniforms, shader, 0));

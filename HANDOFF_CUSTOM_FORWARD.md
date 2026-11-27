@@ -2,7 +2,9 @@
 
 2026-11-27 EI04已完成：完整原生渲染链已在真实编辑器3D双视口连续运行，逐视图参数/材质绑定、自由相机、灯光/角色/材质编辑与恢复、641×359 resize、视口销毁回收和保存重开通过。实际编辑器参考88附件零差、原严格验收/独立传播复算、运行时一致、生产隔离、EI03专项及54旧回归通过。打开 examples/editor_frame.tscn；说明 docs/editor/EI04_USAGE.md，证据 docs/editor/ei04-completion.json。EI05真实第二角色与多角色/更广生命周期尚未完成。
 
-本次原生接口：RenderDataRD.custom_forward_set_material_textures 只在透明前收集阶段替换该视图的材质纹理/布尔参数，覆盖集及参数缓冲随RenderData销毁；普通Forward+路径不变。EnvironmentDeferredPassRD.update_view更新视图/灯光常量；DOF支持正交深度重建；失效借用图像释放防护保留。实际EXE SHA256 `0ab4d3893392f510664bebc50c0b0ea0020ec864034493cb2aa44fdcf4e44950`，完整指纹/命令/结果在 `D:/ZCXCode/Endfield/docs/editor/ei04-completion.json`。
+2026-11-27 导航修复：用户反馈的旋转时角色/地面黑块已修复。实际编辑器相机与接入相机各80帧、4个非零旋转角度角色完整着色与地面无黑块、参考88附件零差、原严格验收/独立传播、运行时/隔离及54旧回归通过。初版EI04自由视图验收遗漏由此次专项纠正。证据 docs/editor/ei04-navigation-fix.json；更新原生引擎后须重启Godot。 当前实际EXE SHA256 daea4f2c9d9beb78f8c3810015f5fc503502d945c625f2a354fe25cf0d546b8e。set_draw_view接收RenderSceneData只即时复制原生矩阵，不持有帧对象；背景control3为无颜色写入的平面深度预通道。
+
+初版EI04原生接口：RenderDataRD.custom_forward_set_material_textures 只在透明前收集阶段替换该视图的材质纹理/布尔参数，覆盖集及参数缓冲随RenderData销毁；普通Forward+路径不变。EnvironmentDeferredPassRD.update_view更新视图/灯光常量；DOF支持正交深度重建；失效借用图像释放防护保留。初版实际EXE SHA256 `0ab4d3893392f510664bebc50c0b0ea0020ec864034493cb2aa44fdcf4e44950`，完整指纹/命令/结果在 `D:/ZCXCode/Endfield/docs/editor/ei04-completion.json`。
 
 更新：2026-11-16。引擎仓库 `E:/ZcxCode/godot`；角色项目已分离到独立仓库
 `E:/ZcxCode/Endfield`。项目工作请先读其 `HANDOFF_CUSTOM_FORWARD.md`、AGENTS.md 和 README.md。

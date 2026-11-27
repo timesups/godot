@@ -76,7 +76,7 @@ bool EnvironmentBackgroundPassRD::initialize(RD *p_device, const PackedByteArray
 
 bool EnvironmentBackgroundPassRD::draw(RID p_framebuffer, const PackedByteArray &p_geometry, const PackedByteArray &p_material, const TypedArray<RID> &p_maps, int p_control) {
 	ERR_FAIL_COND_V(!device || ObjectDB::get_instance(device_id) != device || shader.is_null(), false);
-	ERR_FAIL_COND_V(p_geometry.size() != 320 || p_material.size() != (240) || p_control < 0 || p_control > 2, false);
+	ERR_FAIL_COND_V(p_geometry.size() != 320 || p_material.size() != (240) || p_control < 0 || p_control > 3 || (p_control == 3 && !plane), false);
 	ERR_FAIL_COND_V(!device->framebuffer_is_valid(p_framebuffer), false);
 	{
 		ERR_FAIL_COND_V(p_maps.size() != 2, false);
@@ -91,16 +91,22 @@ bool EnvironmentBackgroundPassRD::draw(RID p_framebuffer, const PackedByteArray 
 		}
 	}
 	auto format = device->framebuffer_get_format(p_framebuffer);
-	if (format != framebuffer_format || pipeline.is_null()) {
+	if (format != framebuffer_format || pipeline.is_null() || depth_only != (p_control == 3)) {
+		depth_only = p_control == 3;
 		if (pipeline.is_valid()) { device->free_rid(pipeline); pipeline = RID(); }
 		RD::PipelineRasterizationState raster; raster.front_face = RD::POLYGON_FRONT_FACE_COUNTER_CLOCKWISE; raster.cull_mode = plane ? RD::POLYGON_CULL_BACK : RD::POLYGON_CULL_FRONT;
 		RD::PipelineDepthStencilState ds; ds.enable_depth_test = true; ds.enable_depth_write = true; ds.depth_compare_operator = RD::COMPARE_OP_GREATER_OR_EQUAL; ds.enable_stencil = true;
 		ds.front_op.fail = RD::STENCIL_OP_KEEP; ds.front_op.depth_fail = RD::STENCIL_OP_KEEP; ds.front_op.pass = plane ? RD::STENCIL_OP_REPLACE : RD::STENCIL_OP_KEEP;
-		ds.front_op.compare = RD::COMPARE_OP_ALWAYS; ds.front_op.reference = 0; ds.front_op.compare_mask = 255; ds.front_op.write_mask = plane ? 32 : 255; ds.back_op = ds.front_op;
+		ds.front_op.compare = RD::COMPARE_OP_ALWAYS; ds.front_op.reference = depth_only ? 5 : 0; ds.front_op.compare_mask = 255; ds.front_op.write_mask = depth_only ? 255 : plane ? 32 : 255; ds.back_op = ds.front_op;
         RD::PipelineColorBlendState blend = RD::PipelineColorBlendState::create_disabled(2);
         auto &motion = blend.attachments.write[1]; motion.enable_blend = true;
         motion.src_color_blend_factor = RD::BLEND_FACTOR_ONE; motion.dst_color_blend_factor = RD::BLEND_FACTOR_ZERO;
         motion.src_alpha_blend_factor = RD::BLEND_FACTOR_ONE; motion.dst_alpha_blend_factor = RD::BLEND_FACTOR_ONE;
+		if (depth_only) {
+			for (int i = 0; i < blend.attachments.size(); i++) {
+				auto &color = blend.attachments.write[i]; color.write_r = color.write_g = color.write_b = color.write_a = false;
+			}
+		}
 		pipeline = device->render_pipeline_create(shader, format, vertex_format, RD::RENDER_PRIMITIVE_TRIANGLES, raster, RD::PipelineMultisampleState(), ds, blend);
 		ERR_FAIL_COND_V(pipeline.is_null(), false); framebuffer_format = format;
 	}
