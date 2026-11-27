@@ -97,6 +97,9 @@ DDSFormat _dxgi_to_dds_format(uint32_t p_dxgi_format) {
 		case DXGI_R9G9B9E5: {
 			return DDS_RGB9E5;
 		}
+		case DXGI_R11G11B10_FLOAT: {
+			return DDS_R11G11B10F;
+		}
 		case DXGI_BC1_UNORM:
 		case DXGI_BC1_UNORM_SRGB: {
 			return DDS_DXT1;
@@ -404,6 +407,21 @@ static Ref<Image> _dds_load_layer(Ref<FileAccess> p_file, DDSFormat p_dds_format
 		}
 	}
 
+	if (p_dds_format == DDS_R11G11B10F) {
+		// Unsigned packed floats share binary16's exponent bias. Extending
+		// their mantissas preserves every value, including subnormals/Inf/NaN.
+		int pixels = r_src_data.size() / 4;
+		r_src_data.resize(pixels * 6);
+		uint8_t *data = r_src_data.ptrw();
+		for (int i = pixels - 1; i >= 0; i--) {
+			uint32_t packed = uint32_t(data[i * 4]) | (uint32_t(data[i * 4 + 1]) << 8) | (uint32_t(data[i * 4 + 2]) << 16) | (uint32_t(data[i * 4 + 3]) << 24);
+			uint16_t channels[3] = { uint16_t((packed & 0x7ff) << 4), uint16_t(((packed >> 11) & 0x7ff) << 4), uint16_t((packed >> 22) << 5) };
+			for (int channel = 0; channel < 3; channel++) {
+				data[i * 6 + channel * 2] = channels[channel] & 0xff;
+				data[i * 6 + channel * 2 + 1] = channels[channel] >> 8;
+			}
+		}
+	}
 	return memnew(Image(p_width, p_height, p_mipmaps > 1, info.format, r_src_data));
 }
 
