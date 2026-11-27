@@ -34,12 +34,20 @@ layout(location=0) in vec2 uv;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 tangent;
 layout(location=0) out vec4 normal_and_coverage;
-layout(push_constant) uniform Receiver { uint mask_mode; uint geometric_normal; } receiver;
+layout(push_constant) uniform Receiver { uint mask_mode; uint geometric_normal;
+#ifdef MATERIAL_NORMALS
+ uint two_sided; float classification;
+#endif
+} receiver;
 void main() {
 	vec4 mask = texture(base_map,uv,-1.0);
 	if (receiver.mask_mode == 2 && mask.r < 0.5) discard;
 	if (receiver.mask_mode == 1 && mask.a < 0.5) discard;
-	vec2 xy = texture(normal_map,uv,-1.0).rg*2.0-1.0;
+	vec4 sampled_normal = texture(normal_map,uv,-1.0);
+	vec2 xy = sampled_normal.rg*2.0-1.0;
+#ifdef MATERIAL_NORMALS
+ if(receiver.mask_mode!=2) xy=vec2(sampled_normal.a*sampled_normal.r,sampled_normal.g)*2.0-1.0;
+#endif
 	vec3 tn = vec3(xy,sqrt(1.0-clamp(dot(xy,xy),0.0,1.0)));
 	vec3 n = normalize(mat3(tangent.xyz,cross(normal,tangent.xyz)*tangent.w,normal)*tn);
 	if (receiver.geometric_normal != 0) n = normalize(normal);
@@ -47,6 +55,10 @@ void main() {
 	n = normalize(n);
 	vec2 oct = n.xz/dot(abs(n),vec3(1));
 	if (n.y <= 0.0) oct = (1.0-abs(oct.yx))*mix(vec2(-1),vec2(1),greaterThanEqual(oct,vec2(0)));
-	normal_and_coverage = vec4(oct*0.5+0.5,receiver.mask_mode==2 ? 1.0 : 0.0,1);
+	#ifdef MATERIAL_NORMALS
+ normal_and_coverage=vec4(oct*0.5+0.5,0,receiver.classification);
+#else
+ normal_and_coverage = vec4(oct*0.5+0.5,receiver.mask_mode==2 ? 1.0 : 0.0,1);
+#endif
 }
 )CRSHADER";

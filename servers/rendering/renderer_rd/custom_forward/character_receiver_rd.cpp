@@ -5,26 +5,35 @@
 
 using RD = RenderingDevice;
 void CharacterReceiverRD::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("configure", "device", "scene", "raster", "reference_clip"), &CharacterReceiverRD::configure);
+	ClassDB::bind_method(D_METHOD("configure", "device", "scene", "raster", "reference_clip", "material_normals"), &CharacterReceiverRD::configure, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("add_surface", "vertices", "indices", "mask", "normal", "flags"), &CharacterReceiverRD::add_surface);
 	ClassDB::bind_method(D_METHOD("draw", "framebuffer", "models", "visible"), &CharacterReceiverRD::draw);
 	ClassDB::bind_method(D_METHOD("release"), &CharacterReceiverRD::release);
 }
 RID CharacterReceiverRD::keep(RID p_rid) { if (p_rid.is_valid()) { owned.push_back(p_rid); } return p_rid; }
 void CharacterReceiverRD::release() {
-	if (device && ObjectDB::get_instance(device_id) == device) { for (int i = owned.size() - 1; i >= 0; i--) { device->free_rid(owned[i]); } }
+	if (device && ObjectDB::get_instance(device_id) == device) {
+        for (int i = owned.size() - 1; i >= 0; i--) {
+            bool invalid_binding = false;
+            for (const Surface &surface : surfaces) {
+                if (owned[i] == surface.bindings && !device->uniform_set_is_valid(surface.bindings)) { invalid_binding = true; break; }
+            }
+            if (!invalid_binding) { device->free_rid(owned[i]); }
+        }
+    }
 	owned.clear(); surfaces.clear(); pipelines.clear(); shader = RID(); scene = RID(); device = nullptr; device_id = ObjectID();
 }
 CharacterReceiverRD::~CharacterReceiverRD() { release(); }
-bool CharacterReceiverRD::configure(RD *p_device, RID p_scene, const PackedByteArray &p_raster, bool p_reference_clip) {
+bool CharacterReceiverRD::configure(RD *p_device, RID p_scene, const PackedByteArray &p_raster, bool p_reference_clip, bool p_material_normals) {
 	ERR_FAIL_NULL_V(p_device, false);
 	ERR_FAIL_COND_V(p_raster.size() != 128 || p_scene.is_null(), false);
-	release(); device = p_device; device_id = device->get_instance_id(); scene = p_scene;
+	release(); device = p_device; device_id = device->get_instance_id(); scene = p_scene; material_normals = p_material_normals;
 	Vector<RD::ShaderStageSPIRVData> stages;
 	for (int i = 0; i < 2; i++) {
 		RD::ShaderStageSPIRVData stage; stage.shader_stage = i == 0 ? RD::SHADER_STAGE_VERTEX : RD::SHADER_STAGE_FRAGMENT;
 		String code = i == 0 ? character_receiver_vertex : character_receiver_fragment;
 		if (i == 0 && p_reference_clip) { code = code.replace("#version 450", "#version 450\n#define NATIVE_RECEIVER_CLIP"); }
+		if (material_normals) { code = code.replace("#version 450", "#version 450\n#define MATERIAL_NORMALS"); }
 		String error; stage.spirv = device->shader_compile_spirv_from_source(stage.shader_stage, code, RD::SHADER_LANGUAGE_GLSL, &error);
 		if (!error.is_empty() || stage.spirv.is_empty()) { release(); ERR_FAIL_V_MSG(false, error); } stages.push_back(stage);
 	}
@@ -42,8 +51,9 @@ bool CharacterReceiverRD::configure(RD *p_device, RID p_scene, const PackedByteA
 }
 int CharacterReceiverRD::add_surface(const PackedByteArray &p_vertices, const PackedByteArray &p_indices, RID p_mask, RID p_normal, const PackedByteArray &p_flags) {
 	ERR_FAIL_COND_V(!device || ObjectDB::get_instance(device_id) != device || shader.is_null(), -1);
-	ERR_FAIL_COND_V(p_vertices.is_empty() || p_vertices.size() % 64 || p_indices.is_empty() || p_indices.size() % 6 || !device->texture_is_valid(p_mask) || !device->texture_is_valid(p_normal) || p_flags.size() != 12 || !pipelines.is_empty(), -1);
+	ERR_FAIL_COND_V(p_vertices.is_empty() || p_vertices.size() % 64 || p_indices.is_empty() || p_indices.size() % 6 || !device->texture_is_valid(p_mask) || !device->texture_is_valid(p_normal) || p_flags.size() != (material_normals ? 16 : 12) || !pipelines.is_empty(), -1);
 	ERR_FAIL_COND_V(decode_uint32(p_flags.ptr()) > 2 || decode_uint32(p_flags.ptr()+4) > 1 || decode_uint32(p_flags.ptr()+8) > 1, -1);
+	if (material_normals) { float classification = decode_float(p_flags.ptr() + 12); ERR_FAIL_COND_V(!Math::is_finite(classification) || classification < 0.0f || classification > 1.0f, -1); }
 	uint32_t count = p_vertices.size() / 64;
 	for (int i = 0; i < p_indices.size(); i += 2) { ERR_FAIL_COND_V(decode_uint16(p_indices.ptr() + i) >= count, -1); }
 	Surface s; s.flags = p_flags;
@@ -83,12 +93,12 @@ bool CharacterReceiverRD::draw(RID p_framebuffer, const TypedArray<PackedByteArr
 		pipelines.insert(format, pair);
 	}
 	for (int i = 0; i < surfaces.size(); i++) { PackedByteArray model = p_models[i]; ERR_FAIL_COND_V(device->buffer_update(surfaces[i].model, 0, 64, model.ptr()) != OK, false); }
-	Vector<Color> clear; clear.push_back(Color(1, 1, 1, 0));
+	Vector<Color> clear; clear.push_back(material_normals ? Color(0, 0, 0, 0) : Color(1, 1, 1, 0));
 	auto list = device->draw_list_begin(p_framebuffer, RD::DRAW_CLEAR_COLOR_0 | RD::DRAW_CLEAR_DEPTH | RD::DRAW_CLEAR_STENCIL, clear, 0.0f);
 	for (int i = 0; i < surfaces.size(); i++) {
 		if (!p_visible[i]) { continue; } const auto &s = surfaces[i];
 		device->draw_list_bind_render_pipeline(list, pipelines[format][i]);
-		device->draw_list_bind_vertex_array(list, s.vertices); device->draw_list_bind_index_array(list, s.indices); device->draw_list_bind_uniform_set(list, s.bindings, 0); device->draw_list_set_push_constant(list, s.flags.ptr(), 8); device->draw_list_draw(list, true);
+		device->draw_list_bind_vertex_array(list, s.vertices); device->draw_list_bind_index_array(list, s.indices); device->draw_list_bind_uniform_set(list, s.bindings, 0); device->draw_list_set_push_constant(list, s.flags.ptr(), material_normals ? 16 : 8); device->draw_list_draw(list, true);
 	}
 	device->draw_list_end(); return true;
 }

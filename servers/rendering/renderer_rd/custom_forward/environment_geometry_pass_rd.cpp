@@ -116,27 +116,40 @@ bool EnvironmentGeometryPassRD::draw(RID p_framebuffer, const PackedByteArray &p
 
 void EnvironmentGeometryBufferRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "device", "size"), &EnvironmentGeometryBufferRD::configure);
+	ClassDB::bind_method(D_METHOD("configure_with_depth", "device", "size", "depth"), &EnvironmentGeometryBufferRD::configure_with_depth);
 	ClassDB::bind_method(D_METHOD("begin_frame"), &EnvironmentGeometryBufferRD::begin_frame);
+	ClassDB::bind_method(D_METHOD("resolve_color_handoff"), &EnvironmentGeometryBufferRD::resolve_color_handoff);
 	ClassDB::bind_method(D_METHOD("prepare_lighting"), &EnvironmentGeometryBufferRD::prepare_lighting);
 	ClassDB::bind_method(D_METHOD("get_lighting_framebuffer"), &EnvironmentGeometryBufferRD::get_lighting_framebuffer);
 	ClassDB::bind_method(D_METHOD("get_background_framebuffer"), &EnvironmentGeometryBufferRD::get_background_framebuffer);
+	ClassDB::bind_method(D_METHOD("get_normal_framebuffer"), &EnvironmentGeometryBufferRD::get_normal_framebuffer);
 	ClassDB::bind_method(D_METHOD("get_framebuffer"), &EnvironmentGeometryBufferRD::get_framebuffer);
 	ClassDB::bind_method(D_METHOD("get_texture", "index"), &EnvironmentGeometryBufferRD::get_texture);
 	ClassDB::bind_method(D_METHOD("release"), &EnvironmentGeometryBufferRD::release);
 }
 
 bool EnvironmentGeometryBufferRD::configure(RD *p_device, Vector2i p_size) {
+	return configure_with_depth(p_device, p_size, RID());
+}
+
+bool EnvironmentGeometryBufferRD::configure_with_depth(RD *p_device, Vector2i p_size, RID p_depth) {
 	ERR_FAIL_NULL_V(p_device, false);
 	ERR_FAIL_COND_V(p_size.x < 1 || p_size.y < 1, false);
-	if (device == p_device && size == p_size && framebuffer.is_valid() && ObjectDB::get_instance(device_id) == device) { return true; }
-	release(); device = p_device; device_id = device->get_instance_id(); size = p_size;
+	if (p_depth.is_valid()) {
+		ERR_FAIL_COND_V(!p_device->texture_is_valid(p_depth), false);
+		auto format = p_device->texture_get_format(p_depth);
+		ERR_FAIL_COND_V(format.width != uint32_t(p_size.x) || format.height != uint32_t(p_size.y) || format.format != RD::DATA_FORMAT_D32_SFLOAT_S8_UINT || format.samples != RD::TEXTURE_SAMPLES_1 || format.array_layers != 1 || !(format.usage_bits & RD::TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) || !(format.usage_bits & RD::TEXTURE_USAGE_SAMPLING_BIT), false);
+	}
+	if (device == p_device && size == p_size && borrowed_depth == p_depth && p_device->framebuffer_is_valid(framebuffer) && ObjectDB::get_instance(device_id) == device) { return true; }
+	release(); device = p_device; device_id = device->get_instance_id(); size = p_size; borrowed_depth = p_depth;
 	const RD::DataFormat formats[] = { RD::DATA_FORMAT_B10G11R11_UFLOAT_PACK32, RD::DATA_FORMAT_A2B10G10R10_UNORM_PACK32,
 		RD::DATA_FORMAT_A2B10G10R10_UNORM_PACK32, RD::DATA_FORMAT_A2B10G10R10_UNORM_PACK32, RD::DATA_FORMAT_R8G8B8A8_SRGB, RD::DATA_FORMAT_D32_SFLOAT_S8_UINT };
 	for (int i = 0; i < 6; i++) {
 		RD::TextureFormat format; format.width = size.x; format.height = size.y; format.format = formats[i];
 		format.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
 			(i == 5 ? RD::TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT);
-		RID texture = device->texture_create(format, RD::TextureView());
+		if (i == 0) { format.usage_bits |= RD::TEXTURE_USAGE_CAN_COPY_TO_BIT; }
+		RID texture = i == 5 && borrowed_depth.is_valid() ? borrowed_depth : device->texture_create(format, RD::TextureView());
 		if (texture.is_null()) { release(); return false; }
 		textures.push_back(texture);
 	}
@@ -158,8 +171,10 @@ bool EnvironmentGeometryBufferRD::configure(RD *p_device, Vector2i p_size) {
 	lighting_framebuffer = own(device->framebuffer_create(attachments));
 	attachments.clear(); attachments.push_back(textures[0]); attachments.push_back(textures[1]); attachments.push_back(textures[5]);
 	background_framebuffer = own(device->framebuffer_create(attachments));
+	attachments.clear(); attachments.push_back(textures[3]); attachments.push_back(textures[5]);
+	normal_framebuffer = own(device->framebuffer_create(attachments));
 	attachments.clear(); attachments.push_back(textures[6]); depth_framebuffer = own(device->framebuffer_create(attachments));
-	if (lighting_framebuffer.is_null() || background_framebuffer.is_null() || depth_framebuffer.is_null()) { release(); return false; }
+	if (lighting_framebuffer.is_null() || background_framebuffer.is_null() || normal_framebuffer.is_null() || depth_framebuffer.is_null()) { release(); return false; }
 	Vector<RD::ShaderStageSPIRVData> stages;
 	const char *sources[] = {
 		"#version 450\nvoid main(){vec2 p=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);gl_Position=vec4(p*2.0-1.0,0,1);}",
@@ -178,6 +193,20 @@ bool EnvironmentGeometryBufferRD::configure(RD *p_device, Vector2i p_size) {
 	depth_pipeline = own(device->render_pipeline_create(program, device->framebuffer_get_format(depth_framebuffer), -1, RD::RENDER_PRIMITIVE_TRIANGLES, raster, RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), RD::PipelineColorBlendState::create_disabled(1)));
 	if (depth_set.is_null() || depth_pipeline.is_null()) { release(); return false; }
 	return true;
+}
+
+bool EnvironmentGeometryBufferRD::resolve_color_handoff() {
+    ERR_FAIL_COND_V(!device || ObjectDB::get_instance(device_id) != device || textures.size() < 9, false);
+    if (textures.size() == 9) {
+        RD::TextureFormat format = device->texture_get_format(textures[0]);
+        RID handoff = device->texture_create(format, RD::TextureView());
+        ERR_FAIL_COND_V(handoff.is_null(), false);
+        textures.push_back(handoff);
+    }
+    // Explicit same-format handoff. No filtering, exposure or orientation change.
+    Vector3 extent(size.x, size.y, 1);
+    ERR_FAIL_COND_V(device->texture_copy(textures[0], textures[9], Vector3(), Vector3(), extent, 0, 0, 0, 0) != OK, false);
+    return device->texture_copy(textures[9], textures[0], Vector3(), Vector3(), extent, 0, 0, 0, 0) == OK;
 }
 
 void EnvironmentGeometryBufferRD::prepare_lighting() {
@@ -202,12 +231,16 @@ RID EnvironmentGeometryBufferRD::get_texture(int p_index) const {
 
 void EnvironmentGeometryBufferRD::release() {
 	if (device && ObjectDB::get_instance(device_id) == device) {
-		for (int i = auxiliary.size() - 1; i >= 0; i--) { device->free_rid(auxiliary[i]); }
-		if (framebuffer.is_valid()) { device->free_rid(framebuffer); }
-		for (int i = textures.size() - 1; i >= 0; i--) { device->free_rid(textures[i]); }
+		for (int i = auxiliary.size() - 1; i >= 0; i--) {
+            RID rid = auxiliary[i];
+            if ((i < 4 && !device->framebuffer_is_valid(rid)) || (rid == depth_set && !device->uniform_set_is_valid(rid))) { continue; }
+            device->free_rid(rid);
+        }
+		if (device->framebuffer_is_valid(framebuffer)) { device->free_rid(framebuffer); }
+		for (int i = textures.size() - 1; i >= 0; i--) { if (textures[i] != borrowed_depth) { device->free_rid(textures[i]); } }
 	}
-	framebuffer = RID(); textures.clear(); device = nullptr; device_id = ObjectID(); size = Vector2i();
-	auxiliary.clear(); lighting_framebuffer = RID(); background_framebuffer = RID(); depth_framebuffer = RID(); depth_pipeline = RID(); depth_set = RID();
+	borrowed_depth = RID(); framebuffer = RID(); textures.clear(); device = nullptr; device_id = ObjectID(); size = Vector2i();
+	auxiliary.clear(); normal_framebuffer = RID(); lighting_framebuffer = RID(); background_framebuffer = RID(); depth_framebuffer = RID(); depth_pipeline = RID(); depth_set = RID();
 }
 
 EnvironmentGeometryBufferRD::~EnvironmentGeometryBufferRD() { release(); }

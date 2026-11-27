@@ -27,7 +27,8 @@ public:
 	~EnvironmentGeometryPassRD();
 };
 
-// Per-viewport geometry attachments. Resize/release invalidates borrowed RIDs.
+// Per-viewport geometry attachments. Resize/release invalidates returned RIDs.
+// configure_with_depth borrows a compatible viewport depth; it is never freed here.
 class EnvironmentGeometryBufferRD : public RefCounted {
 	GDCLASS(EnvironmentGeometryBufferRD, RefCounted);
 	RenderingDevice *device = nullptr;
@@ -35,15 +36,19 @@ class EnvironmentGeometryBufferRD : public RefCounted {
 	Vector<RID> textures;
 	Vector<RID> auxiliary;
 	RID framebuffer;
-	RID lighting_framebuffer, background_framebuffer, depth_framebuffer, depth_pipeline, depth_set;
+	RID borrowed_depth;
+	RID normal_framebuffer, lighting_framebuffer, background_framebuffer, depth_framebuffer, depth_pipeline, depth_set;
 	Vector2i size;
 	static void _bind_methods();
 
 public:
 	bool configure(RenderingDevice *p_device, Vector2i p_size);
+	bool configure_with_depth(RenderingDevice *p_device, Vector2i p_size, RID p_depth);
 	void begin_frame();
 	void prepare_lighting();
+	bool resolve_color_handoff();
 	RID get_framebuffer() const { return framebuffer; }
+	RID get_normal_framebuffer() const { return normal_framebuffer; }
 	RID get_lighting_framebuffer() const { return lighting_framebuffer; }
 	RID get_background_framebuffer() const { return background_framebuffer; }
 	RID get_texture(int p_index) const;

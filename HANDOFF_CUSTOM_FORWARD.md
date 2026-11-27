@@ -5,6 +5,14 @@
 
 ## 当前状态
 
+### 2026-11-27 B09 固定帧整帧完成
+
+EnvironmentGeometryBufferRD 支持 configure_with_depth 借用视口D32/S8、独立材质法线目标及 resolve_color_handoff 同格式颜色交接。CharacterReceiverRD 新增可选 material_normals 参数，默认阴影覆盖模式不变；共享scene buffer被外部先释放后跳过失效绑定，避免重复释放。GPU生产/绘制/后处理留引擎，项目负责标准资产装配与参数。
+
+最终构建EXE SHA256 f35bbcd39e18b66ea77a95d3c79436e5390acdb29717317ac8e0f5b9b2ddda7e。项目B09的88附件隔离/严格验收、54项旧回归、A23/95附件、标准角色149文件、B06–B08专项及借用资源/无导出退出生命周期全部通过；证据在项目 docs/b09/completion-evidence.json。完整E869维持原有9像素差异，最终原始参照19像素最大2码，独立传播复算精确一致。无UI、无TAA、固定姿态；动画/模拟与多帧暂缓，193/249原基线不变。
+
+以下为历史阶段记录。
+
 ### B08时域接口与旁路完成
 
 B08原生TemporalBypassRD已完成时域描述与reset接口、E949当前RGB复制/alpha零旁路。最终54项旧回归、B06的7+17附件、B07双参照、A23/95附件、45附件隔离和旁路生命周期通过。索引docs/b08/completion-evidence.json。D32导出仅保存有效深度，S8独立读回；未定义尾部差异和首次测试失败保留，未增加像素容差。TAA算法、自更新历史、多帧等价暂缓；B09完整角色/环境合成仍未完成。scene_demo只是提前预览。
