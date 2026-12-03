@@ -1,11 +1,19 @@
 #pragma once
 static const char *character_receiver_vertex = R"CRSHADER(#version 450
 invariant gl_Position;
+#ifdef SHARED_CHARACTER_GEOMETRY
+layout(location=7) in vec4 packed_reference;
+#define reference_clip packed_reference.xywz
+layout(location=8) in vec3 posed_normal;
+layout(location=4) in vec2 mesh_uv;
+layout(location=9) in vec4 posed_tangent;
+#else
 layout(location=0) in vec4 reference_clip;
 layout(location=1) in vec3 posed_world;
 layout(location=2) in vec3 posed_normal;
 layout(location=3) in vec2 mesh_uv;
 layout(location=4) in vec4 posed_tangent;
+#endif
 layout(set=0,binding=1,std430) readonly buffer Model { mat4 model; };
 layout(set=0,binding=2,std430) readonly buffer Scene {
 	mat4 vp; mat4 inverse_vp; mat4 ref_light; mat4 receiver;

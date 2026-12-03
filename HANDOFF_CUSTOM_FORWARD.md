@@ -1,5 +1,7 @@
 # 交接：Custom Forward 引擎
 
+2026-12-03 AR04 衣服 A 共享实现及专项验收通过：默认/逐视图各88附件对同环境旧路径一致、八种开关恢复、普通样本、隔离与销毁计数归零。历史4/88哈希及54旧回归仍未通过，结项范围待用户明确，不提前进入AR05。见 docs/ar/AR04_PROGRESS.md 与 ar04-implementation-evidence.json。 项目文档位于 D:/ZCXCode/Endfield/docs/ar/；本仓新增四类生产pass的独立共享lease借用及失效防护。
+
 2026-12-03 AR03基础接口验收完成：SharedGeometryRD复用MeshStorage，版本失效、输入视图、区域上传/引用/销毁统计与在途释放专项通过；最终build-4、匹配GodotSharp、双渲染管线共享几何/C#/smoke通过。项目记录 docs/ar/AR03_PROGRESS.md。54旧回归因外部e669-postvs-vertex.bin已删除而在prepare停止，未记通过；正式角色通道仍待AR04/05迁移。
 
 2026-11-27 EI04已完成：完整原生渲染链已在真实编辑器3D双视口连续运行，逐视图参数/材质绑定、自由相机、灯光/角色/材质编辑与恢复、641×359 resize、视口销毁回收和保存重开通过。实际编辑器参考88附件零差、原严格验收/独立传播复算、运行时一致、生产隔离、EI03专项及54旧回归通过。打开 examples/editor_frame.tscn；说明 docs/editor/EI04_USAGE.md，证据 docs/editor/ei04-completion.json。EI05真实第二角色与多角色/更广生命周期尚未完成。

@@ -1,9 +1,18 @@
 #pragma once
 static const char *local_visibility_vertex = R"LVSHADER(#version 450
+#ifdef SHARED_CHARACTER_GEOMETRY
+layout(location=7) in vec4 packed_reference;
+#define reference_clip packed_reference.xywz
+layout(location=0) in vec3 local_position;
+#define posed_world (local_position+origin.xyz)
+layout(location=8) in vec3 posed_normal;
+layout(location=4) in vec2 mesh_uv;
+#else
 layout(location=0) in vec4 reference_clip;
 layout(location=1) in vec3 posed_world;
 layout(location=2) in vec3 posed_normal;
 layout(location=3) in vec2 mesh_uv;
+#endif
 layout(set=0,binding=1,std430) readonly buffer Model { mat4 model; };
 layout(set=0,binding=2,std430) readonly buffer Scene { mat4 vp; mat4 receiver[2]; vec4 origin; vec4 bias[2]; vec4 rect[2]; vec4 light[2]; };
 layout(set=0,binding=5,std430) readonly buffer Raster { mat4 raster_to_model; mat4 reference_vp; };

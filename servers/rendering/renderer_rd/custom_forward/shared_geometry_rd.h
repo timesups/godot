@@ -19,6 +19,9 @@ class SharedGeometryRD : public RefCounted {
 	void *resolve() const;
 
 public:
+	Ref<SharedGeometryRD> retain_current() const;
+	// Native pass adapters borrow these views only while this lease is current.
+	bool get_draw_views(uint64_t p_input_mask, RID &r_vertices, RID &r_indices, RenderingDevice::VertexFormatID &r_format) const;
 	static Dictionary get_global_statistics();
 	bool acquire(const Ref<Resource> &p_mesh, int p_surface);
 	bool is_current() const;

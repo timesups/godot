@@ -148,3 +148,21 @@ SharedGeometryRD::~SharedGeometryRD() {
 		active_leases.decrement();
 	}
 }
+
+bool SharedGeometryRD::get_draw_views(uint64_t p_input_mask, RID &r_vertices, RID &r_indices, RD::VertexFormatID &r_format) const {
+ void *s = resolve();
+ if (!s || p_input_mask == 0 || p_input_mask >= (1ULL << RSE::ARRAY_INDEX)) { return false; }
+ auto *storage = RendererRD::MeshStorage::get_singleton();
+ if ((storage->mesh_surface_get_format(s) & p_input_mask) != p_input_mask) { return false; }
+ storage->mesh_surface_get_vertex_arrays_and_format(s, p_input_mask, false, false, r_vertices, r_format);
+ r_indices = storage->mesh_surface_get_index_array(s, 0);
+ return r_vertices.is_valid() && r_indices.is_valid();
+}
+
+Ref<SharedGeometryRD> SharedGeometryRD::retain_current() const {
+ if (!resolve()) { return Ref<SharedGeometryRD>(); }
+ Ref<SharedGeometryRD> retained; retained.instantiate();
+ retained->source = source; retained->mesh = mesh; retained->surface = surface; retained->revision = revision;
+ active_leases.increment();
+ return retained;
+}

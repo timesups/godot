@@ -1,8 +1,16 @@
 #pragma once
 static const char *outline_receiver_vertex = R"ORSHADER(#version 450
+#ifdef SHARED_CHARACTER_GEOMETRY
+layout(location=7) in vec4 packed_reference;
+#define reference_clip packed_reference.xywz
+layout(location=6) in vec4 extrusion;
+layout(location=4) in vec2 mesh_uv;
+#define uv_depth vec4(mesh_uv,draw.size_hair.w,0.0)
+#else
 layout(location=0) in vec4 reference_clip;
 layout(location=1) in vec4 extrusion;
 layout(location=2) in vec4 uv_depth;
+#endif
 layout(set=0,binding=1,std430) readonly buffer Camera { vec4 projection[3]; vec4 parameters; };
 layout(set=0,binding=2) uniform sampler2D width_map;
 layout(push_constant) uniform Draw { mat4 change; vec4 size_hair; } draw;
