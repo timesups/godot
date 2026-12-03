@@ -156,6 +156,10 @@ private:
 		uint32_t blend_shape_count = 0;
 		RSE::BlendShapeMode blend_shape_mode = RSE::BLEND_SHAPE_MODE_NORMALIZED;
 
+		uint64_t geometry_revision = 1;
+		uint64_t geometry_surface_uploads = 0;
+		uint64_t geometry_region_uploads = 0;
+		uint64_t geometry_region_upload_bytes = 0;
 		Surface **surfaces = nullptr;
 		uint32_t surface_count = 0;
 
@@ -354,7 +358,15 @@ private:
 		ATTRIBUTE_LOCATION_PREV_TANGENT = 14
 	};
 
+uint64_t geometry_live_surfaces = 0;
+	uint64_t geometry_live_base_bytes = 0;
+	uint64_t geometry_upload_batches = 0;
+	uint64_t geometry_region_uploads = 0;
+	uint64_t geometry_region_upload_bytes = 0;
+	uint64_t geometry_destroyed_surfaces = 0;
+
 public:
+	Dictionary get_shared_geometry_statistics() const;
 	static MeshStorage *get_singleton();
 
 	MeshStorage();
@@ -375,6 +387,7 @@ public:
 	virtual void mesh_set_blend_shape_count(RID p_mesh, int p_blend_shape_count) override;
 
 	/// Return stride
+	Dictionary mesh_get_shared_geometry_info(RID p_mesh) const;
 	virtual void mesh_add_surface(RID p_mesh, const RenderingServerTypes::SurfaceData &p_surface) override;
 
 	virtual int mesh_get_blend_shape_count(RID p_mesh) const override;

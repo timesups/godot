@@ -1,5 +1,7 @@
 # 交接：Custom Forward 引擎
 
+2026-12-03 AR03基础接口验收完成：SharedGeometryRD复用MeshStorage，版本失效、输入视图、区域上传/引用/销毁统计与在途释放专项通过；最终build-4、匹配GodotSharp、双渲染管线共享几何/C#/smoke通过。项目记录 docs/ar/AR03_PROGRESS.md。54旧回归因外部e669-postvs-vertex.bin已删除而在prepare停止，未记通过；正式角色通道仍待AR04/05迁移。
+
 2026-11-27 EI04已完成：完整原生渲染链已在真实编辑器3D双视口连续运行，逐视图参数/材质绑定、自由相机、灯光/角色/材质编辑与恢复、641×359 resize、视口销毁回收和保存重开通过。实际编辑器参考88附件零差、原严格验收/独立传播复算、运行时一致、生产隔离、EI03专项及54旧回归通过。打开 examples/editor_frame.tscn；说明 docs/editor/EI04_USAGE.md，证据 docs/editor/ei04-completion.json。EI05真实第二角色与多角色/更广生命周期尚未完成。
 
 2026-11-27 信号清理修复：EditableCharacter改用具名Godot方法连接，在EnterTree按需连接、ExitTree检查连接后断开，修复frame_pre_draw重复断开报错和重新入树漏订阅。运行时/编辑器各32轮、各96次真实头部材质自动更新、EI03专项、完整编辑器/保存重开及88附件零差通过。证据 docs/editor/ei04-signal-fix.json；渲染算法/资产/原生引擎不变。

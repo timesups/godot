@@ -67,6 +67,7 @@
 #include "servers/rendering/renderer_rd/custom_forward/environment_background_pass_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/environment_texture_asset_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/posed_shadow_atlas_rd.h"
+#include "servers/rendering/renderer_rd/custom_forward/shared_geometry_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/character_visibility_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/local_visibility_rd.h"
 #include "servers/rendering/renderer_rd/custom_forward/shadow_receiver_buffer_rd.h"
@@ -288,6 +289,7 @@ void register_server_types() {
 	GDREGISTER_CLASS(EnvironmentBackgroundPassRD);
 	GDREGISTER_CLASS(EnvironmentTextureAssetRD);
 	GDREGISTER_CLASS(PosedShadowAtlasRD);
+	GDREGISTER_CLASS(SharedGeometryRD);
 	GDREGISTER_CLASS(CharacterVisibilityRD);
 	GDREGISTER_CLASS(LocalVisibilityRD);
 	GDREGISTER_CLASS(ShadowReceiverBufferRD);

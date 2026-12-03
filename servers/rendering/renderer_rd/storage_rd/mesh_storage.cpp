@@ -369,6 +369,8 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
 	}
 #endif
 
+	mesh->geometry_revision++;
+	mesh->geometry_surface_uploads++;
 	Mesh::Surface *s = memnew(Mesh::Surface);
 
 	s->format = new_surface.format;
@@ -496,6 +498,9 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
 	s->material = new_surface.material;
 
 	mesh->surfaces = (Mesh::Surface **)memrealloc(mesh->surfaces, sizeof(Mesh::Surface *) * (mesh->surface_count + 1));
+	geometry_live_surfaces++;
+	geometry_upload_batches++;
+	geometry_live_base_bytes += s->vertex_buffer_size + s->attribute_buffer_size + s->index_buffer_size + s->skin_buffer_size;
 	mesh->surfaces[mesh->surface_count] = s;
 	mesh->surface_count++;
 
@@ -516,6 +521,9 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
 
 void MeshStorage::_mesh_surface_clear(Mesh *p_mesh, int p_surface) {
 	Mesh::Surface &s = *p_mesh->surfaces[p_surface];
+	geometry_live_surfaces--;
+	geometry_destroyed_surfaces++;
+	geometry_live_base_bytes -= s.vertex_buffer_size + s.attribute_buffer_size + s.index_buffer_size + s.skin_buffer_size;
 
 	if (s.vertex_buffer.is_valid()) {
 		RD::get_singleton()->free_rid(s.vertex_buffer); // Clears arrays as dependency automatically, including all versions.
@@ -572,52 +580,76 @@ void MeshStorage::mesh_surface_update_vertex_region(RID p_mesh, int p_surface, i
 	ERR_FAIL_COND(p_data.is_empty());
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_surface, mesh->surface_count);
 	ERR_FAIL_COND(mesh->surfaces[p_surface]->vertex_buffer.is_null());
 
 	uint64_t data_size = p_data.size();
 	const uint8_t *r = p_data.ptr();
 
-	RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->vertex_buffer, p_offset, data_size, r);
+	if (RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->vertex_buffer, p_offset, data_size, r) == OK) {
+		mesh->geometry_region_uploads++;
+		mesh->geometry_region_upload_bytes += data_size;
+		geometry_region_uploads++;
+		geometry_region_upload_bytes += data_size;
+	}
 }
 
 void MeshStorage::mesh_surface_update_attribute_region(RID p_mesh, int p_surface, int p_offset, const Vector<uint8_t> &p_data) {
 	ERR_FAIL_COND(p_data.is_empty());
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_surface, mesh->surface_count);
 	ERR_FAIL_COND(mesh->surfaces[p_surface]->attribute_buffer.is_null());
 
 	uint64_t data_size = p_data.size();
 	const uint8_t *r = p_data.ptr();
 
-	RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->attribute_buffer, p_offset, data_size, r);
+	if (RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->attribute_buffer, p_offset, data_size, r) == OK) {
+		mesh->geometry_region_uploads++;
+		mesh->geometry_region_upload_bytes += data_size;
+		geometry_region_uploads++;
+		geometry_region_upload_bytes += data_size;
+	}
 }
 
 void MeshStorage::mesh_surface_update_skin_region(RID p_mesh, int p_surface, int p_offset, const Vector<uint8_t> &p_data) {
 	ERR_FAIL_COND(p_data.is_empty());
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_surface, mesh->surface_count);
 	ERR_FAIL_COND(mesh->surfaces[p_surface]->skin_buffer.is_null());
 
 	uint64_t data_size = p_data.size();
 	const uint8_t *r = p_data.ptr();
 
-	RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->skin_buffer, p_offset, data_size, r);
+	if (RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->skin_buffer, p_offset, data_size, r) == OK) {
+		mesh->geometry_region_uploads++;
+		mesh->geometry_region_upload_bytes += data_size;
+		geometry_region_uploads++;
+		geometry_region_upload_bytes += data_size;
+	}
 }
 
 void RendererRD::MeshStorage::mesh_surface_update_index_region(RID p_mesh, int p_surface, int p_offset, const Vector<uint8_t> &p_data) {
 	ERR_FAIL_COND(p_data.is_empty());
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_surface, mesh->surface_count);
 	ERR_FAIL_COND(mesh->surfaces[p_surface]->index_buffer.is_null());
 
 	uint64_t data_size = p_data.size();
 	const uint8_t *r = p_data.ptr();
 
-	RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->index_buffer, p_offset, data_size, r);
+	if (RD::get_singleton()->buffer_update(mesh->surfaces[p_surface]->index_buffer, p_offset, data_size, r) == OK) {
+		mesh->geometry_region_uploads++;
+		mesh->geometry_region_upload_bytes += data_size;
+		geometry_region_uploads++;
+		geometry_region_upload_bytes += data_size;
+	}
 }
 
 void MeshStorage::mesh_surface_set_material(RID p_mesh, int p_surface, RID p_material) {
@@ -864,6 +896,7 @@ void MeshStorage::mesh_set_shadow_mesh(RID p_mesh, RID p_shadow_mesh) {
 void MeshStorage::mesh_clear(RID p_mesh) {
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 
 	// Clear instance data before mesh data.
 	for (MeshInstance *mi : mesh->instances) {
@@ -894,6 +927,7 @@ void MeshStorage::mesh_clear(RID p_mesh) {
 void MeshStorage::mesh_surface_remove(RID p_mesh, int p_surface) {
 	Mesh *mesh = mesh_owner.get_or_null(p_mesh);
 	ERR_FAIL_NULL(mesh);
+	mesh->geometry_revision++;
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_surface, mesh->surface_count);
 
 	// Clear instance data before mesh data.
@@ -2513,4 +2547,38 @@ void MeshStorage::skeleton_update_dependency(RID p_skeleton, DependencyTracker *
 	ERR_FAIL_NULL(skeleton);
 
 	p_instance->update_dependency(&skeleton->dependency);
+}
+
+Dictionary MeshStorage::mesh_get_shared_geometry_info(RID p_mesh) const {
+	Dictionary info;
+	const Mesh *mesh = mesh_owner.get_or_null(p_mesh);
+	if (!mesh) {
+		return info;
+	}
+	uint64_t bytes = 0;
+	uint64_t views = 0;
+	for (uint32_t i = 0; i < mesh->surface_count; i++) {
+		const Mesh::Surface *s = mesh->surfaces[i];
+		bytes += s->vertex_buffer_size + s->attribute_buffer_size + s->index_buffer_size + s->skin_buffer_size;
+		views += s->version_count;
+	}
+	info["revision"] = mesh->geometry_revision;
+	info["surface_uploads"] = mesh->geometry_surface_uploads;
+	info["region_uploads"] = mesh->geometry_region_uploads;
+	info["region_upload_bytes"] = mesh->geometry_region_upload_bytes;
+	info["surface_count"] = mesh->surface_count;
+	info["geometry_bytes"] = bytes;
+	info["input_views"] = views;
+	return info;
+}
+
+Dictionary MeshStorage::get_shared_geometry_statistics() const {
+	Dictionary info;
+	info["live_surfaces"] = geometry_live_surfaces;
+	info["live_base_bytes"] = geometry_live_base_bytes;
+	info["upload_batches"] = geometry_upload_batches;
+	info["region_uploads"] = geometry_region_uploads;
+	info["region_upload_bytes"] = geometry_region_upload_bytes;
+	info["destroyed_surfaces"] = geometry_destroyed_surfaces;
+	return info;
 }
