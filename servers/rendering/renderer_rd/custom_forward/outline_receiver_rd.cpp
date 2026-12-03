@@ -6,7 +6,7 @@ using RD = RenderingDevice;
 void OutlineReceiverRD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "device", "camera"), &OutlineReceiverRD::configure);
 	ClassDB::bind_method(D_METHOD("add_surface", "vertices", "indices", "width", "mask", "hair"), &OutlineReceiverRD::add_surface);
-	ClassDB::bind_method(D_METHOD("add_shared_surface", "geometry", "width", "mask", "depth_offset"), &OutlineReceiverRD::add_shared_surface);
+	ClassDB::bind_method(D_METHOD("add_shared_surface", "geometry", "width", "mask", "depth_offset", "hair"), &OutlineReceiverRD::add_shared_surface, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("draw", "framebuffer", "size", "changes", "visible"), &OutlineReceiverRD::draw);
 	ClassDB::bind_method(D_METHOD("release"), &OutlineReceiverRD::release);
 }
@@ -63,10 +63,10 @@ int OutlineReceiverRD::add_surface(const PackedByteArray &p_vertices, const Pack
  }
  pipelines.clear();
  surfaces.push_back(s); return surfaces.size() - 1;
-}int OutlineReceiverRD::add_shared_surface(const Ref<SharedGeometryRD> &p_geometry, RID p_width, RID p_mask, float p_depth_offset) {
+}int OutlineReceiverRD::add_shared_surface(const Ref<SharedGeometryRD> &p_geometry, RID p_width, RID p_mask, float p_depth_offset, bool p_hair) {
 	ERR_FAIL_COND_V(!device || device != RD::get_singleton() || p_geometry.is_null() || ObjectDB::get_instance(device_id) != device || shader.is_null(), -1);
 	ERR_FAIL_COND_V(!device->texture_is_valid(p_width) || !device->texture_is_valid(p_mask), -1);
-	Surface s; s.shader = shared_shader; s.geometry = p_geometry->retain_current(); s.hair = false; s.depth_offset = p_depth_offset;
+	Surface s; s.shader = shared_shader; s.geometry = p_geometry->retain_current(); s.hair = p_hair; s.depth_offset = p_depth_offset;
 	ERR_FAIL_COND_V(!Math::is_finite(p_depth_offset), -1);
 	ERR_FAIL_COND_V(!p_geometry->get_draw_views(208, s.vertices, s.indices, s.format), -1);
 	Vector<RD::Uniform> uniforms;

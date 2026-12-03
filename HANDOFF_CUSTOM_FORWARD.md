@@ -1,5 +1,7 @@
 # 交接：Custom Forward 引擎
 
+2026-12-03 AR05：OutlineReceiverRD.add_shared_surface 增加可选 hair=false，保留头发模板状态；匹配原生与 Debug/Release .NET 构建通过。Endfield 全部10规范部件共享，默认/逐视图88附件、删除33重复文件隔离、开关恢复/释放和双渲染器smoke通过。历史4/88与54回归仍待处理，详见项目 docs/ar/AR05_PROGRESS.md。
+
 2026-12-03 AR04 衣服 A 共享实现及专项验收通过：默认/逐视图各88附件对同环境旧路径一致、八种开关恢复、普通样本、隔离与销毁计数归零。历史4/88哈希及54旧回归仍未通过，结项范围待用户明确，不提前进入AR05。见 docs/ar/AR04_PROGRESS.md 与 ar04-implementation-evidence.json。 项目文档位于 D:/ZCXCode/Endfield/docs/ar/；本仓新增四类生产pass的独立共享lease借用及失效防护。
 
 2026-12-03 AR03基础接口验收完成：SharedGeometryRD复用MeshStorage，版本失效、输入视图、区域上传/引用/销毁统计与在途释放专项通过；最终build-4、匹配GodotSharp、双渲染管线共享几何/C#/smoke通过。项目记录 docs/ar/AR03_PROGRESS.md。54旧回归因外部e669-postvs-vertex.bin已删除而在prepare停止，未记通过；正式角色通道仍待AR04/05迁移。

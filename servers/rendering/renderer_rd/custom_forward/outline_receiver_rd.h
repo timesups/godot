@@ -20,7 +20,7 @@ class OutlineReceiverRD : public RefCounted {
 public:
 	bool configure(RenderingDevice *p_device, const PackedByteArray &p_camera);
 	int add_surface(const PackedByteArray &p_vertices, const PackedByteArray &p_indices, RID p_width, RID p_mask, bool p_hair);
-	int add_shared_surface(const Ref<SharedGeometryRD> &p_geometry, RID p_width, RID p_mask, float p_depth_offset);
+	int add_shared_surface(const Ref<SharedGeometryRD> &p_geometry, RID p_width, RID p_mask, float p_depth_offset, bool p_hair = false);
 	bool draw(RID p_framebuffer, Vector2i p_size, const TypedArray<PackedByteArray> &p_changes, const PackedByteArray &p_visible);
 	void release();
 	~OutlineReceiverRD();
